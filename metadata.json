@@ -1,0 +1,6 @@
+{
+  "name": "Campus Suspicious SMS Analyzer",
+  "description": "Educational digital-safety tool for analyzing suspicious SMS and chat messages with Scam DNA evidence, URL intelligence, and Indian cyber safety guidance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,82 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { LOCAL_PRESETS } from '../src/data/presets.ts';
+import { SCAM_DNA_TECHNIQUES } from '../shared/types.ts';
+import { splitMessageIntoSegments } from '../src/lib/apiClient.ts';
+
+const ALLOWED_TECHNIQUES = new Set<string>(SCAM_DNA_TECHNIQUES);
+
+describe('Local Indian Demo Presets (Zero Network Calls)', () => {
+  it('provides all four required presets with strictly local deterministic data and zero fetch calls', () => {
+    const originalFetch = globalThis.fetch;
+    let fetchCalls = 0;
+    globalThis.fetch = (async () => {
+      fetchCalls += 1;
+      throw new Error('Presets must never invoke fetch');
+    }) as typeof fetch;
+
+    try {
+      assert.equal(LOCAL_PRESETS.length, 4);
+      const ids = LOCAL_PRESETS.map((p) => p.id);
+      assert.deepEqual(ids, [
+        'bank-kyc-scam',
+        'fake-internship-offer',
+        'fake-campus-fee-alert',
+        'legitimate-bank-otp',
+      ]);
+
+      for (const preset of LOCAL_PRESETS) {
+        assert.equal(preset.analysis.source, 'preset_local');
+        assert.equal(preset.analysis.sender, preset.sender);
+        assert.equal(preset.analysis.message, preset.message);
+        assert.ok(preset.analysis.riskScore >= 0 && preset.analysis.riskScore <= 100);
+        assert.ok(Number.isInteger(preset.analysis.riskScore));
+
+        // Every highlighted phrase must be an exact substring of the message
+        for (const phrase of preset.analysis.highlightedPhrases) {
+          assert.ok(
+            preset.message.includes(phrase),
+            `Preset ${preset.id} highlighted phrase "${phrase}" is not an exact substring`,
+          );
+        }
+
+        // Every Scam DNA item must use an allowed label and exact supporting substring
+        for (const dna of preset.analysis.scamDna) {
+          assert.ok(
+            ALLOWED_TECHNIQUES.has(dna.technique),
+            `Preset ${preset.id} uses disallowed technique "${dna.technique}"`,
+          );
+          assert.ok(
+            preset.message.includes(dna.supportingText),
+            `Preset ${preset.id} Scam DNA quote "${dna.supportingText}" is not an exact substring`,
+          );
+        }
+      }
+
+      // Legitimate Bank OTP preset has no URLs and no Scam DNA techniques
+      const otpPreset = LOCAL_PRESETS.find((p) => p.id === 'legitimate-bank-otp')!;
+      assert.equal(otpPreset.analysis.riskLevel, 'Low Risk');
+      assert.equal(otpPreset.analysis.urlIntelligence.length, 0);
+      assert.equal(otpPreset.analysis.scamDna.length, 0);
+      assert.ok(otpPreset.message.includes('Do not share OTP with anyone.'));
+
+      assert.equal(fetchCalls, 0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('safely splits highlighted segments without losing characters or allowing HTML injection', () => {
+    const raw = 'URGENT: <script>alert(1)</script> Update immediately at http://bit.ly/sbi-kyc99';
+    const segments = splitMessageIntoSegments(raw, [
+      'URGENT',
+      'Update immediately',
+      'non-existent-phrase',
+    ]);
+
+    const reconstructed = segments.map((s) => s.text).join('');
+    assert.equal(reconstructed, raw);
+    const highlighted = segments.filter((s) => s.highlighted).map((s) => s.text);
+    assert.deepEqual(highlighted, ['URGENT', 'Update immediately']);
+  });
+});
