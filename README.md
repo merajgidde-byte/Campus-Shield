@@ -1,8 +1,5 @@
 # Campus Suspicious SMS Analyzer — Phase 1 (Web Application & Server API)
 
-**Institution:** REVA University · School of CSE (AIML/AIDS)  
-**Event:** Campus Developer Summit 2026 · Domain 09: Campus Safety & Digital Awareness  
-**Team:** Team 41
 
 Campus Suspicious SMS Analyzer is an educational digital-safety web application that helps students and campus communities inspect suspicious SMS and chat messages with evidence-backed **Scam DNA**, Indian **TRAI sender header** context, **SSRF-protected URL Intelligence**, a deduplicated **Combined Investigation Verdict**, and India-specific safe next steps.
 
