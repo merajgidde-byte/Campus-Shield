@@ -24,6 +24,7 @@ import {
 import type { AppView, LocalPreset, RiskLevel } from '../../shared/types.ts';
 import { LOCAL_PRESETS } from '../data/presets.ts';
 import { splitMessageIntoSegments } from '../lib/apiClient.ts';
+import { scrollElementBelowStickyHeader } from '../lib/scroll.ts';
 
 interface HomeViewProps {
   onNavigate: (view: AppView) => void;
@@ -387,7 +388,10 @@ export function HomeView({
   const scrollToFeatures = () => {
     const el = document.getElementById('security-features');
     if (!el) return;
-    el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+    scrollElementBelowStickyHeader(el, {
+      extraGapPx: 16,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
   };
 
   return (

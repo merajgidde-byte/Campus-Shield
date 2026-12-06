@@ -52,6 +52,7 @@ export default function App() {
   const [sender, setSender] = useState('');
   const [message, setMessage] = useState('');
   const [analysisResult, setAnalysisResult] = useState<AnalysisResponse | null>(null);
+  const [scrollToReportNonce, setScrollToReportNonce] = useState(0);
 
   // Ephemeral in-memory tab history only (never persisted to localStorage or any backend DB)
   const [sessionHistory, setSessionHistory] = useState<SessionHistoryEntry[]>([]);
@@ -88,22 +89,27 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const handleNavigate = useCallback((view: AppView) => {
-    setActiveView(view);
-    if (typeof window !== 'undefined') {
-      const targetPath = VIEW_TO_PATH[view];
-      const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
-      if (currentPath !== targetPath) {
-        try {
-          window.history.pushState({ view }, '', targetPath);
-        } catch {
-          // Safe fallback inside restricted iframe contexts
+  const handleNavigate = useCallback(
+    (view: AppView, options?: { skipScrollTop?: boolean }) => {
+      setActiveView(view);
+      if (typeof window !== 'undefined') {
+        const targetPath = VIEW_TO_PATH[view];
+        const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+        if (currentPath !== targetPath) {
+          try {
+            window.history.pushState({ view }, '', targetPath);
+          } catch {
+            // Safe fallback inside restricted iframe contexts
+          }
+        }
+        if (!options?.skipScrollTop) {
+          const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+          window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
         }
       }
-      const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
-    }
-  }, []);
+    },
+    [],
+  );
 
   const handleRecordAnalysis = useCallback((result: AnalysisResponse) => {
     const entry: SessionHistoryEntry = {
@@ -138,7 +144,8 @@ export default function App() {
     setMessage(preset.message);
     setAnalysisResult(preset.analysis);
     handleRecordAnalysis(preset.analysis);
-    handleNavigate('analyzer');
+    setScrollToReportNonce((n) => n + 1);
+    handleNavigate('analyzer', { skipScrollTop: true });
     pushToast(
       `${preset.label} loaded`,
       'Viewing full five-section pre-cached report in SMS Analyzer.',
@@ -158,7 +165,8 @@ export default function App() {
     setSender(entry.sender);
     setMessage(entry.message);
     setAnalysisResult(entry.analysis);
-    handleNavigate('analyzer');
+    setScrollToReportNonce((n) => n + 1);
+    handleNavigate('analyzer', { skipScrollTop: true });
   };
 
   const handleClearSessionHistory = () => {
@@ -196,7 +204,7 @@ export default function App() {
 
       <main
         id="main-content"
-        className="relative z-10 mx-auto w-full min-w-0 max-w-6xl flex-1 px-3 py-6 sm:px-6 sm:py-10"
+        className="relative z-10 mx-auto w-full min-w-0 max-w-6xl flex-1 scroll-mt-24 px-3 py-6 sm:scroll-mt-28 sm:px-6 sm:py-10"
       >
         <motion.div
           key={activeView}
@@ -224,6 +232,7 @@ export default function App() {
               onNavigate={handleNavigate}
               onOpenQrModal={() => setQrModalOpen(true)}
               onNotify={pushToast}
+              scrollToReportNonce={scrollToReportNonce}
             />
           )}
 

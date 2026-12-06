@@ -277,7 +277,7 @@ export function AnalysisReport({
       initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-8"
+      className="min-w-0 space-y-6 sm:space-y-8"
       aria-live="polite"
     >
       {/* Transparent AI Fallback Notice (only shown when Gemini hits quota/timeout) */}
@@ -311,7 +311,7 @@ export function AnalysisReport({
       {/* SECTION 1 — SMS Risk Analysis */}
       <section
         aria-labelledby="section-1-heading"
-        className="overflow-hidden rounded-3xl border border-slate-700/55 bg-[#0D1122]/94 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl"
+        className="scroll-mt-24 overflow-hidden rounded-3xl border border-slate-700/55 bg-[#0D1122]/94 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl sm:scroll-mt-28"
       >
         {/* Executive Risk Banner */}
         <div
@@ -452,14 +452,14 @@ export function AnalysisReport({
       {/* SECTION 2 — Scam DNA */}
       <section
         aria-labelledby="section-2-heading"
-        className="rounded-3xl border border-slate-700/55 bg-[#0D1122]/94 p-4 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl sm:p-8"
+        className="scroll-mt-24 rounded-3xl border border-slate-700/55 bg-[#0D1122]/94 p-4 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl sm:scroll-mt-28 sm:p-8"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3.5">
+          <div className="flex min-w-0 items-start gap-3.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-fuchsia-400/30 bg-fuchsia-500/15 text-fuchsia-300">
               <Dna className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-medium text-slate-400">
                 Section 2 · Evidence-Backed Manipulation Breakdown
               </p>
@@ -576,13 +576,13 @@ export function AnalysisReport({
       {/* SECTION 3 — URL Intelligence */}
       <section
         aria-labelledby="section-3-heading"
-        className="rounded-3xl border border-slate-700/55 bg-[#0D1122]/94 p-4 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl sm:p-8"
+        className="scroll-mt-24 rounded-3xl border border-slate-700/55 bg-[#0D1122]/94 p-4 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl sm:scroll-mt-28 sm:p-8"
       >
-        <div className="flex items-start gap-3.5">
+        <div className="flex min-w-0 items-start gap-3.5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-400/30 bg-violet-500/15 text-violet-300">
             <Globe className="h-5 w-5" aria-hidden="true" />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-medium text-slate-400">
               Section 3 · Link Structure, Reputation &amp; SSRF-Protected Inspection
             </p>
@@ -781,14 +781,14 @@ export function AnalysisReport({
       {/* SECTION 4 — Combined Investigation Verdict */}
       <section
         aria-labelledby="section-4-heading"
-        className="rounded-3xl border border-slate-700/55 bg-[#0D1122]/94 p-4 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl sm:p-8"
+        className="scroll-mt-24 rounded-3xl border border-slate-700/55 bg-[#0D1122]/94 p-4 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl sm:scroll-mt-28 sm:p-8"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3.5">
+          <div className="flex min-w-0 items-start gap-3.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-400/30 bg-violet-500/15 text-violet-300">
               <Scale className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-medium text-slate-400">
                 Section 4 · Deduplicated Multi-Signal Reconciliation
               </p>
@@ -886,13 +886,13 @@ export function AnalysisReport({
       {/* SECTION 5 — Recommended Safety Actions */}
       <section
         aria-labelledby="section-5-heading"
-        className="rounded-3xl border border-slate-700/55 bg-[#0D1122]/94 p-4 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl sm:p-8"
+        className="scroll-mt-24 rounded-3xl border border-slate-700/55 bg-[#0D1122]/94 p-4 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl sm:scroll-mt-28 sm:p-8"
       >
-        <div className="flex items-start gap-3.5">
+        <div className="flex min-w-0 items-start gap-3.5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/15 text-emerald-300">
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-medium text-slate-400">
               Section 5 · Context-Specific Next Steps &amp; Indian Reporting Channels
             </p>

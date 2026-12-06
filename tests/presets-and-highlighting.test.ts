@@ -1,8 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOCAL_PRESETS } from '../src/data/presets.ts';
 import { SCAM_DNA_TECHNIQUES } from '../shared/types.ts';
 import { splitMessageIntoSegments } from '../src/lib/apiClient.ts';
+import { computeScrollTargetTop } from '../src/lib/scroll.ts';
 
 const ALLOWED_TECHNIQUES = new Set<string>(SCAM_DNA_TECHNIQUES);
 
@@ -78,5 +81,57 @@ describe('Local Indian Demo Presets (Zero Network Calls)', () => {
     assert.equal(reconstructed, raw);
     const highlighted = segments.filter((s) => s.highlighted).map((s) => s.text);
     assert.deepEqual(highlighted, ['URGENT', 'Update immediately']);
+  });
+
+  it('computes non-overlapping sticky-header scroll targets across mobile widths (360px, 390px, 430px) and desktop', () => {
+    const scenarios = [
+      { label: 'mobile-360px', headerHeight: 74, currentScrollY: 220, elementTop: 640 },
+      { label: 'mobile-390px', headerHeight: 74, currentScrollY: 180, elementTop: 590 },
+      { label: 'mobile-430px', headerHeight: 74, currentScrollY: 0, elementTop: 710 },
+      { label: 'desktop', headerHeight: 86, currentScrollY: 140, elementTop: 520 },
+    ];
+
+    for (const s of scenarios) {
+      const targetScrollY = computeScrollTargetTop({
+        elementTopInViewport: s.elementTop,
+        currentScrollY: s.currentScrollY,
+        stickyHeaderHeight: s.headerHeight,
+        extraGapPx: 16,
+      });
+      const elementDocumentTop = s.elementTop + s.currentScrollY;
+      const renderedViewportTopAfterScroll = elementDocumentTop - targetScrollY;
+      assert.ok(
+        renderedViewportTopAfterScroll >= s.headerHeight + 16,
+        `${s.label}: expected top >= ${s.headerHeight + 16}px, got ${renderedViewportTopAfterScroll}px`,
+      );
+    }
+
+    // Clamps cleanly to 0 when element is near top of document
+    assert.equal(
+      computeScrollTargetTop({
+        elementTopInViewport: 40,
+        currentScrollY: 0,
+        stickyHeaderHeight: 74,
+      }),
+      0,
+    );
+
+    // Verify CSS scroll-padding-top and results/section scroll-margin-top safeguards exist
+    const indexCss = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+    assert.ok(indexCss.includes('scroll-padding-top:'));
+
+    const reportTsx = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/AnalysisReport.tsx'),
+      'utf8',
+    );
+    const reportScrollMtMatches = reportTsx.match(/scroll-mt-24/g) ?? [];
+    assert.ok(reportScrollMtMatches.length >= 5, 'All 5 report sections should define scroll-mt-24');
+
+    const analyzerTsx = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/SmsAnalyzerView.tsx'),
+      'utf8',
+    );
+    assert.ok(analyzerTsx.includes('id="analysis-results"'));
+    assert.ok(analyzerTsx.includes('scrollElementBelowStickyHeader'));
   });
 });

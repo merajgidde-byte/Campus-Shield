@@ -23,8 +23,15 @@
     color-scheme: dark;
     overflow-x: clip;
     scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  @media (min-width: 640px) {
+    html {
+      scroll-padding-top: 6.75rem;
+    }
   }
 
   body {

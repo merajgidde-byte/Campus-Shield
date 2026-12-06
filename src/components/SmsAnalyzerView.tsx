@@ -33,6 +33,7 @@ import {
   verifySingleUrlApi,
 } from '../lib/apiClient.ts';
 import { AnalysisReport } from './AnalysisReport.tsx';
+import { scrollElementBelowStickyHeader } from '../lib/scroll.ts';
 import type { ToastTone } from './ToastContainer.tsx';
 
 interface SmsAnalyzerViewProps {
@@ -46,6 +47,7 @@ interface SmsAnalyzerViewProps {
   onNavigate?: (view: AppView) => void;
   onOpenQrModal?: () => void;
   onNotify?: (title: string, description?: string, tone?: ToastTone) => void;
+  scrollToReportNonce?: number;
 }
 
 const PRESET_METADATA: Record<
@@ -94,6 +96,7 @@ export function SmsAnalyzerView({
   onNavigate,
   onOpenQrModal,
   onNotify,
+  scrollToReportNonce = 0,
 }: SmsAnalyzerViewProps) {
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [demoExpanded, setDemoExpanded] = useState(false);
@@ -135,12 +138,16 @@ export function SmsAnalyzerView({
   }, []);
 
   const scrollToElement = (el: HTMLElement | null) => {
-    if (!el) return;
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+    scrollElementBelowStickyHeader(el, { extraGapPx: 16 });
   };
+
+  useEffect(() => {
+    if (!scrollToReportNonce || !analysisResult) return;
+    const timer = window.setTimeout(() => {
+      scrollElementBelowStickyHeader(reportAnchorRef.current, { extraGapPx: 16 });
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [scrollToReportNonce, analysisResult]);
 
   const handleSenderInput = (next: string) => {
     cancelInFlightAnalysis();
@@ -181,7 +188,7 @@ export function SmsAnalyzerView({
       'Displayed from local pre-cached data with zero external API calls.',
       'info',
     );
-    setTimeout(() => scrollToElement(reportAnchorRef.current), 80);
+    setTimeout(() => scrollToElement(reportAnchorRef.current), 120);
   };
 
   const handleClear = () => {
@@ -276,7 +283,7 @@ export function SmsAnalyzerView({
           : 'Five-section threat report is ready below.',
         result.source === 'local_fallback' ? 'warning' : 'success',
       );
-      setTimeout(() => scrollToElement(reportAnchorRef.current), 100);
+      setTimeout(() => scrollToElement(reportAnchorRef.current), 140);
     } catch (err) {
       if (activeRequestIdRef.current !== requestId) return;
       if (err instanceof ClientApiError && err.code === 'CLIENT_ABORTED') return;
@@ -528,7 +535,7 @@ export function SmsAnalyzerView({
       <section
         ref={workspaceRef}
         aria-label="SMS Message Investigation Workspace"
-        className="scroll-mt-28 rounded-3xl border border-slate-700/55 bg-[#0D1122]/92 p-4 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl sm:p-7"
+        className="scroll-mt-24 rounded-3xl border border-slate-700/55 bg-[#0D1122]/92 p-4 shadow-[0_20px_50px_-24px_rgba(2,4,18,0.85)] backdrop-blur-xl sm:scroll-mt-28 sm:p-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 pb-4">
           <div className="flex items-center gap-2">
@@ -663,7 +670,11 @@ export function SmsAnalyzerView({
       </section>
 
       {/* Investigation Output Anchor */}
-      <div ref={reportAnchorRef} className="scroll-mt-28">
+      <div
+        id="analysis-results"
+        ref={reportAnchorRef}
+        className="scroll-mt-24 pt-2 sm:scroll-mt-28 sm:pt-0"
+      >
         {/* Loading Skeleton with Indeterminate Progress Indicator */}
         {isAnalyzing && (
           <div
