@@ -20,6 +20,7 @@ async function invokeLocalHandler(
   handler: (req: http.IncomingMessage, res: http.ServerResponse) => Promise<void>,
   options: {
     method?: string;
+    path?: string;
     headers?: Record<string, string>;
     body?: string;
   },
@@ -38,7 +39,7 @@ async function invokeLocalHandler(
         {
           hostname: '127.0.0.1',
           port: address.port,
-          path: '/api/analyze',
+          path: options.path ?? '/api/analyze',
           method: options.method ?? 'POST',
           headers: options.headers ?? { 'Content-Type': 'application/json' },
         },
@@ -422,20 +423,186 @@ describe('HTTP API Contract (/api/analyze & /api/verify-url)', () => {
     assert.ok(Number(retryAfter) >= 1);
   });
 
-  it('blocks SSRF targets on /api/verify-url cleanly without external probing', async () => {
+  it('rejects malformed URLs on /api/verify-url with HTTP 400 INVALID_URL before URL intelligence or SSRF checks', async () => {
+    let dnsCalls = 0;
+    let repCalls = 0;
+    let fetchCalls = 0;
+
+    const malformedPayloads = [
+      { url: 'not-a-valid-url' },
+      { url: 'www.example.com/no-scheme' },
+      { url: 'https://' },
+      { url: 'https://exa mple.com/path' },
+      { url: 'http://example..com/path' },
+      { url: 'javascript:alert(1)' },
+      { url: 'file:///etc/passwd' },
+    ];
+
+    for (const payload of malformedPayloads) {
+      const res = await invokeLocalHandler(
+        (req, res) =>
+          handleVerifyUrlHttp(req, res, {
+            dnsLookup: async () => {
+              dnsCalls += 1;
+              return PUBLIC_DNS_MOCK();
+            },
+            reputationLookup: async () => {
+              repCalls += 1;
+              return { status: 'clean', provider: 'MockSafeBrowsing', detail: 'Clean' };
+            },
+            fetchFn: (async () => {
+              fetchCalls += 1;
+              return new Response('{}', { status: 200 });
+            }) as typeof fetch,
+          }),
+        {
+          path: '/api/verify-url',
+          body: JSON.stringify(payload),
+        },
+      );
+
+      assert.equal(res.status, 400, `Expected HTTP 400 for malformed URL "${payload.url}"`);
+      const parsed = JSON.parse(res.body);
+      assert.equal(parsed.apiVersion, '1.0');
+      assert.equal(parsed.error.code, 'INVALID_URL');
+      assert.equal(typeof parsed.error.message, 'string');
+      assert.ok(parsed.error.message.length > 0);
+      assert.ok(parsed.error.correlationId);
+      assert.equal(parsed.error.retryable, false);
+      assert.equal(parsed.urlIntelligence, undefined);
+      assert.ok(!res.body.includes('stack'));
+      assert.ok(!res.body.includes('server/lib'));
+    }
+
+    assert.equal(dnsCalls, 0);
+    assert.equal(repCalls, 0);
+    assert.equal(fetchCalls, 0);
+  });
+
+  it('rejects missing and empty URL fields on /api/verify-url with HTTP 400 INVALID_URL', async () => {
+    let repCalls = 0;
+    const handler = (req: http.IncomingMessage, res: http.ServerResponse) =>
+      handleVerifyUrlHttp(req, res, {
+        dnsLookup: PUBLIC_DNS_MOCK,
+        reputationLookup: async () => {
+          repCalls += 1;
+          return { status: 'clean', provider: 'MockSafeBrowsing', detail: 'Clean' };
+        },
+      });
+
+    // Missing URL field
+    const missingRes = await invokeLocalHandler(handler, {
+      path: '/api/verify-url',
+      body: JSON.stringify({}),
+    });
+    assert.equal(missingRes.status, 400);
+    const missingJson = JSON.parse(missingRes.body);
+    assert.equal(missingJson.apiVersion, '1.0');
+    assert.equal(missingJson.error.code, 'INVALID_URL');
+    assert.equal(missingJson.error.message, 'URL is required.');
+    assert.ok(missingJson.error.correlationId);
+    assert.equal(missingJson.error.retryable, false);
+
+    // Empty string URL
+    const emptyRes = await invokeLocalHandler(handler, {
+      path: '/api/verify-url',
+      body: JSON.stringify({ url: '' }),
+    });
+    assert.equal(emptyRes.status, 400);
+    const emptyJson = JSON.parse(emptyRes.body);
+    assert.equal(emptyJson.apiVersion, '1.0');
+    assert.equal(emptyJson.error.code, 'INVALID_URL');
+    assert.equal(emptyJson.error.message, 'URL cannot be empty.');
+    assert.ok(emptyJson.error.correlationId);
+    assert.equal(emptyJson.error.retryable, false);
+
+    // Whitespace-only URL
+    const whitespaceRes = await invokeLocalHandler(handler, {
+      path: '/api/verify-url',
+      body: JSON.stringify({ url: '    ' }),
+    });
+    assert.equal(whitespaceRes.status, 400);
+    const whitespaceJson = JSON.parse(whitespaceRes.body);
+    assert.equal(whitespaceJson.error.code, 'INVALID_URL');
+    assert.equal(whitespaceJson.error.message, 'URL cannot be empty.');
+
+    assert.equal(repCalls, 0);
+  });
+
+  it('verifies valid HTTPS URLs on /api/verify-url and returns HTTP 200 with structured urlIntelligence', async () => {
+    let repCalls = 0;
     const res = await invokeLocalHandler(
       (req, res) =>
         handleVerifyUrlHttp(req, res, {
           dnsLookup: PUBLIC_DNS_MOCK,
+          reputationLookup: async (normalizedUrl) => {
+            repCalls += 1;
+            assert.equal(normalizedUrl, 'https://tinyurl.com/intern-reg26');
+            return {
+              status: 'clean',
+              provider: 'Google Safe Browsing',
+              detail:
+                'No known threat match in Google Safe Browsing at check time (does not guarantee safety).',
+              fromCache: false,
+            };
+          },
         }),
       {
-        body: JSON.stringify({ url: 'http://169.254.169.254/latest/meta-data/' }),
+        path: '/api/verify-url',
+        body: JSON.stringify({ url: 'https://tinyurl.com/intern-reg26' }),
       },
     );
+
     assert.equal(res.status, 200);
     const parsed = JSON.parse(res.body);
-    assert.equal(parsed.urlIntelligence.verificationState, 'blocked_ssrf');
-    assert.equal(parsed.urlIntelligence.redirectStatus, 'blocked_ssrf');
+    assert.equal(parsed.apiVersion, '1.0');
+    assert.equal(parsed.urlIntelligence.domain, 'tinyurl.com');
+    assert.equal(parsed.urlIntelligence.protocol, 'https:');
+    assert.equal(parsed.urlIntelligence.isShortened, true);
+    assert.equal(parsed.urlIntelligence.verificationState, 'verified');
+    assert.equal(parsed.urlIntelligence.threatClassification, 'Suspicious');
+    assert.equal(repCalls, 1);
+  });
+
+  it('blocks SSRF targets on /api/verify-url with HTTP 200 structured blocked_ssrf result and zero outbound requests', async () => {
+    let repCalls = 0;
+    let fetchCalls = 0;
+
+    const ssrfTargets = [
+      'http://169.254.169.254/latest/meta-data/',
+      'http://localhost/admin',
+      'http://[::1]/secret',
+    ];
+
+    for (const targetUrl of ssrfTargets) {
+      const res = await invokeLocalHandler(
+        (req, res) =>
+          handleVerifyUrlHttp(req, res, {
+            dnsLookup: PUBLIC_DNS_MOCK,
+            reputationLookup: async () => {
+              repCalls += 1;
+              return { status: 'clean', provider: 'MockSafeBrowsing', detail: 'Clean' };
+            },
+            fetchFn: (async () => {
+              fetchCalls += 1;
+              return new Response('{}', { status: 200 });
+            }) as typeof fetch,
+          }),
+        {
+          path: '/api/verify-url',
+          body: JSON.stringify({ url: targetUrl }),
+        },
+      );
+      assert.equal(res.status, 200, `Expected HTTP 200 structured SSRF block for ${targetUrl}`);
+      const parsed = JSON.parse(res.body);
+      assert.equal(parsed.apiVersion, '1.0');
+      assert.equal(parsed.urlIntelligence.verificationState, 'blocked_ssrf');
+      assert.equal(parsed.urlIntelligence.redirectStatus, 'blocked_ssrf');
+      assert.equal(parsed.urlIntelligence.threatClassification, 'Suspicious');
+    }
+
+    assert.equal(repCalls, 0);
+    assert.equal(fetchCalls, 0);
   });
 
   it('maps throwing @vercel/node req.body getters on malformed JSON to 400 INVALID_JSON', async () => {

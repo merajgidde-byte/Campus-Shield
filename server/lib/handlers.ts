@@ -381,11 +381,11 @@ export async function handleVerifyUrlHttp(
 
   const parsed = VerifyUrlRequestSchema.safeParse(body);
   if (!parsed.success) {
-    const firstMsg = parsed.error.issues[0]?.message || 'Invalid URL input.';
+    const firstMsg = parsed.error.issues[0]?.message || 'URL must be a valid http:// or https:// URL.';
     sendJson(
       res,
       400,
-      buildErrorPayload('VALIDATION_ERROR', firstMsg, correlationId, false),
+      buildErrorPayload('INVALID_URL', firstMsg, correlationId, false),
     );
     return;
   }

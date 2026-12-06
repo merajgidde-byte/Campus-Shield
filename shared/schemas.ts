@@ -26,12 +26,53 @@ export const AnalyzeRequestSchema = z.object({
 
 export type AnalyzeRequestInput = z.infer<typeof AnalyzeRequestSchema>;
 
+const URL_DISALLOWED_CHARS_REGEX = /[\s\u0000-\u001f\u007f]/;
+
+/**
+ * Validates that a submitted URL is syntactically well-formed and uses an
+ * http:// or https:// scheme with a non-empty hostname.
+ * Intentionally keeps syntax validation separate from SSRF host/IP blocking
+ * so valid private/loopback URLs still reach SSRF protection cleanly.
+ */
+export function isValidHttpUrlSyntax(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || URL_DISALLOWED_CHARS_REGEX.test(trimmed)) {
+    return false;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return false;
+  }
+
+  const hostname = parsed.hostname;
+  if (!hostname || hostname.startsWith('.') || hostname.includes('..')) {
+    return false;
+  }
+
+  return true;
+}
+
 export const VerifyUrlRequestSchema = z.object({
   url: z
-    .string()
+    .string({
+      error: (issue) =>
+        issue.input === undefined
+          ? 'URL is required.'
+          : 'URL must be a valid http:// or https:// URL.',
+    })
     .trim()
-    .min(4, 'URL is too short.')
-    .max(2048, 'URL exceeds maximum allowed length.'),
+    .min(1, 'URL cannot be empty.')
+    .max(2048, 'URL exceeds maximum allowed length.')
+    .refine(isValidHttpUrlSyntax, {
+      message: 'URL must be a valid http:// or https:// URL.',
+    }),
 });
 
 export type VerifyUrlRequestInput = z.infer<typeof VerifyUrlRequestSchema>;
