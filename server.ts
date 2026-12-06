@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { applySecurityHeaders } from './server/lib/security.ts';
 import {
   handleAnalyzeHttp,
+  handleApiNotFoundHttp,
   handleHealthHttp,
   handleVerifyUrlHttp,
 } from './server/lib/handlers.ts';
@@ -39,17 +40,9 @@ async function createServer() {
     await handleVerifyUrlHttp(req, res);
   });
 
-  // Reject unknown API routes cleanly as JSON rather than falling through to SPA HTML
-  app.use('/api', (_req, res) => {
-    res.status(404).json({
-      apiVersion: '1.0',
-      error: {
-        code: 'NOT_FOUND',
-        message: 'API endpoint not found.',
-        correlationId: 'none',
-        retryable: false,
-      },
-    });
+  // Reject unknown API routes cleanly as JSON with a UUID correlation ID
+  app.use('/api', (req, res) => {
+    handleApiNotFoundHttp(req, res);
   });
 
   if (!isProduction) {

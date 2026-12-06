@@ -110,20 +110,27 @@ export function getAllowedOrigins(): string[] {
   return configured;
 }
 
+export const PRODUCTION_HTML_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+export const API_CSP = "default-src 'none'; frame-ancestors 'none'";
+
 export function isOriginAllowed(origin: string | undefined, hostHeader: string | undefined): boolean {
   if (!origin) {
     // Non-CORS same-origin or server-to-server requests omit Origin
     return true;
   }
 
-  // Same-origin check against Host header
+  // Same-origin check against Host header (HTTPS-only in production)
   if (hostHeader) {
     try {
       const parsed = new URL(origin);
-      if (
-        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-        parsed.host === hostHeader
-      ) {
+      const isProduction = process.env.NODE_ENV === 'production';
+      const protocolAllowed = isProduction
+        ? parsed.protocol === 'https:'
+        : parsed.protocol === 'https:' || parsed.protocol === 'http:';
+
+      if (protocolAllowed && parsed.host === hostHeader) {
         return true;
       }
     } catch {
@@ -137,6 +144,7 @@ export function isOriginAllowed(origin: string | undefined, hostHeader: string |
 
 export function applySecurityHeaders(res: ServerResponse, isApiRoute: boolean): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   if (process.env.NODE_ENV === 'production') {
@@ -144,7 +152,9 @@ export function applySecurityHeaders(res: ServerResponse, isApiRoute: boolean): 
   }
   if (isApiRoute) {
     res.setHeader('Cache-Control', 'no-store, max-age=0');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', API_CSP);
+  } else if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Content-Security-Policy', PRODUCTION_HTML_CSP);
   }
 }
 
@@ -173,10 +183,11 @@ export function applyCorsHeaders(
 }
 
 export function extractClientIp(req: IncomingMessage): string {
-  const trustProxy = process.env.TRUST_PROXY === 'true' || Boolean(process.env.VERCEL);
+  const isVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
+  const trustProxy = process.env.TRUST_PROXY === 'true' || isVercel;
 
-  if (trustProxy) {
-    // Prefer Vercel platform-verified header when running on Vercel
+  if (isVercel) {
+    // Prefer Vercel platform-verified header strictly on genuine Vercel deployments
     const vercelIp = req.headers['x-vercel-forwarded-for'];
     if (typeof vercelIp === 'string' && vercelIp.trim()) {
       const parts = vercelIp.split(',').map((p) => p.trim()).filter(Boolean);
@@ -184,7 +195,9 @@ export function extractClientIp(req: IncomingMessage): string {
         return parts[0];
       }
     }
+  }
 
+  if (trustProxy) {
     // Use rightmost entry appended by trusted reverse proxy, avoiding spoofed leftmost entries
     const xff = req.headers['x-forwarded-for'];
     if (typeof xff === 'string' && xff.trim()) {

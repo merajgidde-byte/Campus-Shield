@@ -420,18 +420,35 @@ export async function handleVerifyUrlHttp(
   }
 }
 
+export function handleApiNotFoundHttp(
+  _req: IncomingMessage,
+  res: ServerResponse,
+): void {
+  const correlationId = createCorrelationId();
+  applySecurityHeaders(res, true);
+  res.setHeader('X-Correlation-Id', correlationId);
+  sendJson(
+    res,
+    404,
+    buildErrorPayload('NOT_FOUND', 'API endpoint not found.', correlationId, false),
+  );
+}
+
 export async function handleHealthHttp(
   req: IncomingMessage,
   res: ServerResponse,
   options?: { redisOptions?: RedisStoreOptions & { bypassCache?: boolean } },
 ): Promise<void> {
+  const correlationId = createCorrelationId();
   applySecurityHeaders(res, true);
+  res.setHeader('X-Correlation-Id', correlationId);
+
   const cors = applyCorsHeaders(req, res);
   if (!cors.allowed) {
     sendJson(
       res,
       403,
-      buildErrorPayload('CORS_FORBIDDEN', 'Origin is not permitted.', createCorrelationId(), false),
+      buildErrorPayload('CORS_FORBIDDEN', 'Origin is not permitted.', correlationId, false),
     );
     return;
   }
@@ -442,8 +459,11 @@ export async function handleHealthHttp(
   }
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET, OPTIONS');
-    res.statusCode = 405;
-    res.end();
+    sendJson(
+      res,
+      405,
+      buildErrorPayload('METHOD_NOT_ALLOWED', 'Only GET requests are supported.', correlationId, false),
+    );
     return;
   }
 
@@ -470,7 +490,7 @@ export async function handleHealthHttp(
       buildErrorPayload(
         'RATE_LIMITED',
         'Too many health check requests. Please wait before retrying.',
-        createCorrelationId(),
+        correlationId,
         true,
         healthLimit.retryAfterSeconds,
       ),

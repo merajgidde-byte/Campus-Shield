@@ -195,13 +195,36 @@ export async function incrementSlidingCounter(
     pipeline &&
     pipeline.length >= 3 &&
     !pipeline[0]?.error &&
-    !pipeline[1]?.error &&
     !pipeline[2]?.error
   ) {
     const count = Number(pipeline[0]?.result);
     const rawTtl = Number(pipeline[2]?.result);
     if (Number.isFinite(count) && count >= 1) {
-      const ttl = Number.isFinite(rawTtl) && rawTtl > 0 ? Math.min(rawTtl, safeWindow) : safeWindow;
+      let ttl: number;
+      if (rawTtl === -1) {
+        // Key exists without an expiry (e.g., EXPIRE NX failed or pre-existing persistent key).
+        // Issue an explicit EXPIRE recovery so counters never remain stuck indefinitely.
+        const recovery = await runUpstashPipeline([['EXPIRE', key, safeWindow]], options);
+        const recovered = Boolean(
+          recovery && !recovery[0]?.error && Number(recovery[0]?.result) >= 1,
+        );
+        logServerEvent(
+          'warn',
+          recovered ? 'upstash_counter_ttl_recovered' : 'upstash_counter_ttl_recovery_failed',
+          { windowSeconds: safeWindow },
+        );
+        ttl = safeWindow;
+      } else if (Number.isFinite(rawTtl) && rawTtl > 0) {
+        if (pipeline[1]?.error) {
+          logServerEvent('warn', 'upstash_counter_expire_nx_error', {
+            action: 'preserved_active_ttl',
+          });
+        }
+        ttl = Math.min(rawTtl, safeWindow);
+      } else {
+        ttl = safeWindow;
+      }
+
       const nowSec = Math.floor(Date.now() / 1000);
       const allowed = count <= safeLimit;
 
@@ -219,7 +242,7 @@ export async function incrementSlidingCounter(
     logServerEvent('warn', 'upstash_counter_command_error', { fallback: 'memory' });
   }
 
-  // Local in-memory fallback
+  // Local in-memory fallback (per-instance only; distributed consistency is not guaranteed during Redis outages)
   pruneExpiredMemoryEntries();
   const nowMs = Date.now();
   const windowMs = safeWindow * 1000;
