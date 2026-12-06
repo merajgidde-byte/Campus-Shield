@@ -6,6 +6,7 @@ import { LOCAL_PRESETS } from '../src/data/presets.ts';
 import { SCAM_DNA_TECHNIQUES } from '../shared/types.ts';
 import { splitMessageIntoSegments } from '../src/lib/apiClient.ts';
 import { computeScrollTargetTop } from '../src/lib/scroll.ts';
+import { DEFAULT_WEBSITE_URL, getWebsiteUrl } from '../src/lib/siteUrl.ts';
 
 const ALLOWED_TECHNIQUES = new Set<string>(SCAM_DNA_TECHNIQUES);
 
@@ -133,5 +134,56 @@ describe('Local Indian Demo Presets (Zero Network Calls)', () => {
     );
     assert.ok(analyzerTsx.includes('id="analysis-results"'));
     assert.ok(analyzerTsx.includes('scrollElementBelowStickyHeader'));
+  });
+
+  it('resolves the public website URL for QR codes and removes the Android app version', () => {
+    assert.equal(
+      getWebsiteUrl({ currentOrigin: 'http://localhost:3000', configuredUrl: '' }),
+      DEFAULT_WEBSITE_URL,
+    );
+    assert.equal(
+      getWebsiteUrl({
+        currentOrigin: 'https://ais-dev-example.asia-southeast1.run.app',
+        configuredUrl: '',
+      }),
+      DEFAULT_WEBSITE_URL,
+    );
+    assert.equal(
+      getWebsiteUrl({
+        currentOrigin: 'https://campus-shield-tau.vercel.app',
+        configuredUrl: '',
+      }),
+      'https://campus-shield-tau.vercel.app',
+    );
+    assert.equal(
+      getWebsiteUrl({
+        currentOrigin: 'https://custom.campusshield.in',
+        configuredUrl: '',
+      }),
+      'https://custom.campusshield.in',
+    );
+    assert.equal(
+      getWebsiteUrl({
+        currentOrigin: 'http://localhost:3000',
+        configuredUrl: 'https://campus-shield-tau.vercel.app/mobile-web',
+      }),
+      'https://campus-shield-tau.vercel.app',
+    );
+    assert.equal(
+      getWebsiteUrl({
+        currentOrigin: 'http://localhost:3000',
+        configuredUrl: 'http://insecure.example.com',
+      }),
+      DEFAULT_WEBSITE_URL,
+    );
+
+    assert.equal(
+      fs.existsSync(path.resolve(process.cwd(), 'src/components/GetTheAppView.tsx')),
+      false,
+    );
+    assert.equal(
+      fs.existsSync(path.resolve(process.cwd(), 'src/components/MobileWebView.tsx')),
+      true,
+    );
   });
 });

@@ -9,7 +9,6 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  Smartphone,
   Trash2,
 } from 'lucide-react';
 import {
@@ -17,7 +16,6 @@ import {
   type AnalysisResponse,
   type RiskLevel,
 } from '../../shared/types.ts';
-import { isNativeAndroidMode } from '../lib/apiClient.ts';
 import type { ToastTone } from './ToastContainer.tsx';
 
 export interface SessionHistoryEntry {
@@ -104,8 +102,6 @@ export function MyMessagesView({
   const [manualText, setManualText] = useState('');
   const [clipboardFeedback, setClipboardFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const nativeMode = isNativeAndroidMode();
 
   const filterCounts = useMemo(() => {
     const counts: Record<RiskFilter, number> = {
@@ -378,45 +374,49 @@ export function MyMessagesView({
         )}
       </section>
 
-      {/* Native Android Mode OR Browser Privacy + Clipboard Import Route */}
-      {nativeMode ? (
-        <section className="glass-panel rounded-3xl p-6 sm:p-8">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-400/30 bg-violet-500/15 text-violet-300">
-              <Smartphone className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h2 className="font-display text-lg font-bold text-white">
-                Android Native Inbox Layer Ready
-              </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#A5A3C7]">
-                In Android native mode, this view displays only locally read, on-device masked inbox
-                entries provided by the native Android layer after explicit user permission. Raw
-                inboxes are never uploaded.
-              </p>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <div className="grid min-w-0 gap-6 lg:grid-cols-12">
-          {/* Browser Sandbox Explanation */}
+      {/* Browser Privacy + Clipboard Import Route */}
+      <div className="grid min-w-0 gap-6 lg:grid-cols-12">
+          {/* Browser Privacy & Manual Intake Explanation */}
           <section className="glass-panel min-w-0 rounded-3xl p-4 sm:p-7 lg:col-span-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-400/30 bg-violet-500/15 text-violet-300">
               <Lock className="h-5 w-5" aria-hidden="true" />
             </div>
             <h2 className="mt-4 font-display text-lg font-bold text-white">
-              Why Browsers Cannot Read Your SMS Inbox
+              Private by Design: No SMS Inbox Access
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-300">
-              Web browsers run inside an operating-system sandbox and intentionally block websites
-              from reading your device SMS database. Campus Shield never requests SMS inbox
-              permissions on the web and never simulates fake inbox access.
+              Web browsers isolate websites from your device SMS database by default. Campus Shield
+              never asks for inbox permissions, never reads your messages automatically, and never
+              stores submitted texts in a database.
             </p>
-            <p className="mt-3 text-sm leading-relaxed text-[#A5A3C7]">
-              To inspect a message from your phone or desktop messaging app, copy one suspicious
-              SMS and import it via the clipboard route on the right. Only the single message you
-              explicitly submit is analyzed.
-            </p>
+            <ol className="mt-4 space-y-2.5 border-t border-violet-200/12 pt-4 text-sm leading-relaxed text-[#A5A3C7]">
+              <li className="flex items-start gap-2.5">
+                <span className="font-mono text-xs font-bold text-violet-300 tabular-nums">
+                  01.
+                </span>
+                <span>
+                  Copy a single suspicious SMS or chat message from your phone or desktop app.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="font-mono text-xs font-bold text-violet-300 tabular-nums">
+                  02.
+                </span>
+                <span>
+                  Import it via <strong className="font-semibold text-white">Clipboard Import</strong>{' '}
+                  or paste it directly into the preview field.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="font-mono text-xs font-bold text-violet-300 tabular-nums">
+                  03.
+                </span>
+                <span>
+                  Only the single message you explicitly submit is checked, with PANs, emails, and
+                  card numbers masked before AI analysis.
+                </span>
+              </li>
+            </ol>
           </section>
 
           {/* Clipboard Import Route */}
@@ -519,8 +519,7 @@ export function MyMessagesView({
               </div>
             </form>
           </section>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -426,8 +426,3 @@ export async function verifySingleUrlApi(
     clearTimeout(timer);
   }
 }
-
-export function isNativeAndroidMode(): boolean {
-  if (typeof window === 'undefined') return false;
-  return Boolean((window as Window & { isNativeAndroidApp?: boolean }).isNativeAndroidApp);
-}

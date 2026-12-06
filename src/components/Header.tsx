@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ArrowRight, Menu, X } from 'lucide-react';
 import type { AppView } from '../../shared/types.ts';
 
@@ -13,47 +13,66 @@ const NAV_ITEMS: Array<{ id: AppView; label: string }> = [
   { id: 'analyzer', label: 'SMS Analyzer' },
   { id: 'messages', label: 'My Messages' },
   { id: 'safety-guide', label: 'Safety Guide' },
-  { id: 'get-app', label: 'Get the App' },
+  { id: 'mobile-web', label: 'Mobile Web' },
 ];
 
 export function CampusShieldMark({ className = 'h-8 w-8' }: { className?: string }) {
+  const uid = useId();
+  const bgId = `${uid}-bg`;
+  const glowId = `${uid}-glow`;
+  const borderId = `${uid}-border`;
+  const shieldId = `${uid}-shield`;
+
   return (
     <svg
-      viewBox="0 0 36 36"
+      viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="cs-violet-mark" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#1E1B4B" />
-          <stop offset="50%" stopColor="#7C3AED" />
-          <stop offset="100%" stopColor="#D946EF" />
+        <linearGradient id={bgId} x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#141136" />
+          <stop offset="55%" stopColor="#1B1344" />
+          <stop offset="100%" stopColor="#28144D" />
+        </linearGradient>
+        <radialGradient id={glowId} cx="50%" cy="46%" r="52%">
+          <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="#141136" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={borderId} x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#3B258F" />
+          <stop offset="48%" stopColor="#8B5CF6" />
+          <stop offset="100%" stopColor="#E879F9" />
+        </linearGradient>
+        <linearGradient id={shieldId} x1="32" y1="13" x2="32" y2="51" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="#4C1D95" stopOpacity="0.22" />
         </linearGradient>
       </defs>
+      <rect x="2.5" y="2.5" width="59" height="59" rx="16.5" fill={`url(#${bgId})`} />
+      <rect x="2.5" y="2.5" width="59" height="59" rx="16.5" fill={`url(#${glowId})`} />
       <rect
-        x="0.75"
-        y="0.75"
-        width="34.5"
-        height="34.5"
-        rx="9.5"
-        fill="url(#cs-violet-mark)"
-        fillOpacity="0.22"
-        stroke="url(#cs-violet-mark)"
-        strokeWidth="1.5"
+        x="2.5"
+        y="2.5"
+        width="59"
+        height="59"
+        rx="16.5"
+        stroke={`url(#${borderId})`}
+        strokeWidth="3.25"
       />
       <path
-        d="M18 7.5L26.2 11V17.4C26.2 22.6 22.7 27 18 28.6C13.3 27 9.8 22.6 9.8 17.4V11L18 7.5Z"
-        stroke="#E9D5FF"
-        strokeWidth="1.75"
+        d="M32 13.5L46.5 19.7V30.9C46.5 40.1 40.3 47.9 32 50.8C23.7 47.9 17.5 40.1 17.5 30.9V19.7L32 13.5Z"
+        fill={`url(#${shieldId})`}
+        stroke="#F3E8FF"
+        strokeWidth="3.4"
         strokeLinejoin="round"
-        fill="rgba(139, 92, 246, 0.22)"
       />
       <path
-        d="M14.7 18.2L17 20.5L21.7 15.6"
+        d="M25.6 32.3L30.1 36.8L38.9 27.6"
         stroke="#F0ABFC"
-        strokeWidth="2"
+        strokeWidth="4"
         strokeLinecap="round"
         strokeLinejoin="round"
       />

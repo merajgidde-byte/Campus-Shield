@@ -157,4 +157,4 @@ export interface LocalPreset {
   analysis: AnalysisResponse;
 }
 
-export type AppView = 'home' | 'analyzer' | 'messages' | 'get-app' | 'safety-guide';
+export type AppView = 'home' | 'analyzer' | 'messages' | 'mobile-web' | 'safety-guide';

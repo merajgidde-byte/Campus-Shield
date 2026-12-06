@@ -1,91 +1,136 @@
-# Campus Suspicious SMS Analyzer — Phase 1 (Web Application & Server API)
+# Campus Shield© — Suspicious SMS & URL Threat Analyzer
 
+**Live Web Application:** [https://campus-shield-tau.vercel.app](https://campus-shield-tau.vercel.app)
 
-Campus Suspicious SMS Analyzer is an educational digital-safety web application that helps students and campus communities inspect suspicious SMS and chat messages with evidence-backed **Scam DNA**, Indian **TRAI sender header** context, **SSRF-protected URL Intelligence**, a deduplicated **Combined Investigation Verdict**, and India-specific safe next steps.
+Campus Shield is a web-only educational digital-safety application designed for Indian students and campus communities. It inspects suspicious SMS and chat messages using evidence-backed **Scam DNA** detection, Indian **TRAI sender header** context, **SSRF-protected URL Intelligence**, a deduplicated **Combined Investigation Verdict**, and India-specific safe next steps.
 
-> **Educational Scope & Disclaimer:** Risk scores are explainable heuristic and AI-assisted estimates—not mathematical probabilities of fraud. This tool cannot guarantee fraud detection and is not an emergency-response service or a substitute for official verification. For active Indian cyber fraud, dial **1930** or report at **https://cybercrime.gov.in**.
-
----
-
-## Architecture Overview (Phase 1 Only)
-
-- **Frontend:** React 19 + TypeScript + Tailwind CSS v4 (Vite SPA)
-- **Four Application Views:**
-  1. **SMS Analyzer** (home view, with 4 zero-API local Indian demo presets and all 5 analysis sections rendered inline below the input)
-  2. **My Messages** (honest browser SMS-sandbox explanation + clipboard import & manual fallback)
-  3. **Get the App** (offline-capable mobile-web QR code + non-secret `VITE_APK_DOWNLOAD_URL` slot for Phase 2)
-  4. **Safety Guide** (TRAI `-S`/`-T`/`-P`/`-G` reference, student scam patterns, Indian reporting channels, workflow, and Team 41 credits)
-- **Server-Side API (Dual Runtime):**
-  - Shared hardened pipeline in `/server/lib/*`
-  - Express full-stack server (`/server.ts`) for local development and AI Studio preview (port `3000`)
-  - Vercel Serverless Functions (`/api/analyze.ts`, `/api/verify-url.ts`, `/api/health.ts`) + `vercel.json`
-- **No Unnecessary Persistence:** No user accounts, login, payments, analytics, or SMS database storage.
+> **Educational Scope & Disclaimer:** Risk scores are explainable heuristic and AI-assisted estimates—not mathematical probabilities of fraud. Campus Shield cannot guarantee fraud detection and is not an emergency service or a substitute for official bank or university verification. For active cyber fraud in India, call **1930** or report at **[https://cybercrime.gov.in](https://cybercrime.gov.in)**.
 
 ---
 
-## Local Development Setup
+## Key Features
+
+- **Web-Only Architecture (Desktop & Mobile Browser):** Works directly in Chrome, Safari, and modern mobile browsers with zero app installation, zero APK downloads, and zero SMS inbox permissions.
+- **Five Application Views:**
+  1. **Home (`/`)** — Overview of the hybrid threat pipeline, live Indian demo scenario preview cards, and quick QR access.
+  2. **SMS Analyzer (`/analyzer`)** — Paste any suspicious SMS or load one of 4 zero-API local Indian demo presets to inspect a structured 5-section report (Threat Verdict, Scam DNA Evidence, Highlighted Message, URL Intelligence, and Safe Next Steps).
+  3. **My Messages (`/messages`)** — Ephemeral in-memory tab history (cleared on refresh; never written to a database) paired with a privacy-first clipboard import workflow.
+  4. **Safety Guide (`/safety-guide`)** — Indian TRAI sender suffix reference (`-S`, `-T`, `-P`, `-G`), common campus scam tactics, malicious `.apk` sideloading warnings, and official cybercrime reporting steps.
+  5. **Mobile Web (`/mobile-web`)** — Dynamically generated QR code encoding the official website URL (`https://campus-shield-tau.vercel.app`), one-tap URL copy, and Add-to-Home-Screen browser guidance (legacy `/get-app` routes here automatically).
+- **Zero Message Storage:** No user accounts, logins, analytics trackers, or persistent SMS database.
+
+---
+
+## Technical Architecture
+
+- **Frontend:** React 19, TypeScript, Tailwind CSS v4, Motion, Lucide icons, Vite 8
+- **Backend (Dual Runtime):**
+  - Shared security, validation, and threat-analysis pipeline in `server/lib/*`
+  - Express server (`server.ts`) for local development and standalone Node.js hosting on port `3000`
+  - Vercel Serverless Functions (`api/analyze.ts`, `api/verify-url.ts`, `api/health.ts`) configured via `vercel.json`
+- **External Integrations (Server-Side Only):**
+  - **Google Gemini API** (`@google/genai`) for structured Scam DNA and explanation synthesis
+  - **Google Safe Browsing v4** (and optional **VirusTotal v3**) for URL reputation verification
+  - **Upstash Redis REST** for shared sliding-window rate limiting and normalized URL reputation caching
+
+---
+
+## API Endpoints
+
+| Method & Path | Purpose | Key Responses |
+| --- | --- | --- |
+| `POST /api/analyze` | Hybrid deterministic + Gemini + URL intelligence analysis for a single SMS/chat message | `200` analysis JSON, `400 VALIDATION_ERROR`, `403 CORS_FORBIDDEN`, `413 PAYLOAD_TOO_LARGE`, `429 RATE_LIMITED` |
+| `POST /api/verify-url` | Standalone SSRF-protected URL structure and reputation check | `200` URL intelligence (including `blocked_ssrf` for valid private/internal targets), `400 INVALID_URL` for malformed/missing URLs, `403`, `429` |
+| `GET /api/health` | Non-secret integration readiness check (`gemini`, `safeBrowsing`, `virusTotal`, `upstashRedis`) | `200` status JSON, `403 CORS_FORBIDDEN`, `405 METHOD_NOT_ALLOWED`, `429 RATE_LIMITED` |
+
+All API responses emit `X-Correlation-Id` and structured JSON error payloads without exposing stack traces, internal file paths, or secrets. See **[API_CONTRACT.md](./API_CONTRACT.md)** for full request/response schemas.
+
+---
+
+## Security & Privacy Controls
+
+- **Strict Secret Isolation:** All API keys and Redis tokens are server-side only; zero private credentials are exposed with `VITE_` prefixes or bundled into `dist/`.
+- **Pre-Gemini PII Masking:** Before sending user-submitted text to Gemini, `maskSensitiveTextForAi()` redacts email addresses (`[REDACTED_EMAIL]`), Indian PAN identifiers (`[REDACTED_PAN]`), 16-digit card numbers (`[MASKED_CARD]`), and 12-digit numeric IDs (`[MASKED_ID]`).
+- **SSRF & URL Protection:** Malformed URLs are rejected upfront with `400 INVALID_URL`. Private IPv4/IPv6 ranges, loopback, link-local, cloud metadata endpoints, and unsafe schemes are blocked before any outbound request. `ENABLE_SAFE_REDIRECT_RESOLUTION` defaults to `false`.
+- **Hardened Rate Limiting:** Upstash Redis sliding-window counters enforce per-IP and session limits with automatic `EXPIRE` recovery (`rawTtl === -1`), trusted proxy extraction (`x-vercel-forwarded-for` honored strictly when `VERCEL=1`/`true`), and documented per-instance in-memory fallback during Redis outages.
+- **CORS & HTTP Security Headers:** Production same-origin matching enforces `https:` (rejecting `http:` downgrades), honors explicit `ALLOWED_ORIGINS` without wildcards, and emits `X-Frame-Options: DENY`, strict HTML/API Content-Security-Policy, HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`.
+
+Additional architecture details are documented in **[SECURITY_NOTES.md](./SECURITY_NOTES.md)**.
+
+---
+
+## Local Development
+
+**Prerequisites:** Node.js `22.x`
 
 ```bash
 npm install
 cp .env.example .env
-# Add your server-side GEMINI_API_KEY to .env (never commit .env)
+# Add server-side API keys to .env (never commit .env)
 npm run dev
 ```
 
-The app runs on `http://localhost:3000`.
+The development server runs at `http://localhost:3000`.
 
-### Scripts
+### Available Scripts
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Starts Express + Vite dev server on port 3000 |
-| `npm run build` | Builds production frontend bundle into `dist/` |
+| `npm run dev` | Starts Express + Vite middleware dev server on port `3000` |
+| `npm run build` | Builds the production frontend bundle into `dist/` |
 | `npm run start` | Runs `server.ts` serving `dist/` and `/api/*` |
-| `npm run lint` | Runs TypeScript type checking (`tsc --noEmit`) |
-| `npm test` | Runs automated test suite (`tsx --test tests/*.test.ts`) |
+| `npm run lint` | Runs TypeScript static type-checking (`tsc --noEmit`) |
+| `npm test` | Runs all automated tests (`tsx --test tests/*.test.ts`) |
 
 ---
 
 ## Environment Variables (Names Only)
 
-Configure secrets only on the server (AI Studio Secrets panel or Vercel Project Settings → Environment Variables). Never expose private keys with `VITE_`.
+Configure server secrets only in `.env` locally or in **Vercel Project Settings → Environment Variables**. Never prefix secrets with `VITE_`.
 
 ### Server-Only Variables
-- `GEMINI_API_KEY` *(required for live custom SMS analysis)*
-- `GEMINI_MODEL` *(optional; defaults to `gemini-3.1-flash-lite`)*
-- `GOOGLE_SAFE_BROWSING_API_KEY` *(optional; enables Safe Browsing v4 URL reputation)*
-- `VIRUSTOTAL_API_KEY` *(optional; enables VirusTotal v3 URL reputation)*
-- `UPSTASH_REDIS_REST_URL` *(recommended on Vercel for shared durable rate limiting)*
-- `UPSTASH_REDIS_REST_TOKEN` *(paired with `UPSTASH_REDIS_REST_URL`)*
-- `ALLOWED_ORIGINS` *(comma-separated allowed CORS origins for production & preview)*
-- `TRUST_PROXY` *(set `"true"` only behind trusted reverse proxies like Vercel/Cloud Run)*
-- `ENABLE_SAFE_REDIRECT_RESOLUTION` *(optional `"true"` to allow SSRF-validated HEAD redirect inspection; defaults to `"false"`)*
 
-### Public Non-Secret Deployment Setting
-- `VITE_APK_DOWNLOAD_URL` *(optional HTTPS GitHub Release URL for the Phase 2 Android APK; leave blank until published)*
+| Variable | Required | Description |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Yes (for live AI) | Google Gemini API key for server-side SMS analysis |
+| `GEMINI_MODEL` | Optional | Gemini model override (defaults to `gemini-3.1-flash-lite`) |
+| `GOOGLE_SAFE_BROWSING_API_KEY` | Recommended | Enables Google Safe Browsing v4 URL reputation checks |
+| `VIRUSTOTAL_API_KEY` | Optional | Enables optional VirusTotal v3 URL reputation checks |
+| `UPSTASH_REDIS_REST_URL` | Recommended | Upstash Redis REST endpoint for distributed rate limiting & URL cache |
+| `UPSTASH_REDIS_REST_TOKEN` | Recommended | Upstash Redis REST bearer token paired with `UPSTASH_REDIS_REST_URL` |
+| `ALLOWED_ORIGINS` | Recommended | Comma-separated trusted HTTPS origins for CORS (e.g., `https://campus-shield-tau.vercel.app`) |
+| `TRUST_PROXY` | Optional | Set `"true"` only behind a trusted reverse proxy (`"false"` by default) |
+| `ENABLE_SAFE_REDIRECT_RESOLUTION` | Optional | Keep `"false"` (default) to avoid following untrusted redirects |
+
+### Public Client-Safe Variable (Non-Secret)
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `VITE_PUBLIC_SITE_URL` | Optional | Public HTTPS website URL encoded into QR codes (defaults to the active HTTPS origin or `https://campus-shield-tau.vercel.app`) |
 
 ---
 
-## API Contract & Security Docs
+## Automated Verification
 
-- Full frozen Phase 1 API specification for Phase 2 React Native integration: **[API_CONTRACT.md](./API_CONTRACT.md)**
-- Security architecture & operational checklist: **[SECURITY_NOTES.md](./SECURITY_NOTES.md)**
+The test suite (`npm test`) covers **54 automated tests across 15 suites**, validating:
+
+- Local Indian demo presets, safe phrase highlighting, sticky-header scroll offsets, and public website URL QR resolution
+- Deterministic heuristics, Indian TRAI sender header parsing, and deduplicated risk scoring
+- SSRF blocking, malformed URL `400 INVALID_URL` validation, and hybrid analysis pipeline contracts
+- Upstash Redis rate limiting, URL caching, TTL recovery (`rawTtl === -1`), and fail-safe outage fallback
+- Vercel proxy-header trust, production HTTPS origin enforcement, Express/API security headers, correlation IDs, and pre-Gemini PAN/email PII masking
 
 ---
 
-## GitHub & Vercel Deployment Checklist
+## Vercel Deployment Checklist
 
-1. Confirm `.env` and `AUDIT.md` are gitignored and absent from `git status` and commit history.
-2. Push repository to GitHub.
-3. Import project into Vercel:
-   - Framework Preset: **Vite**
-   - Build Command: `npm run build`
-   - Output Directory: `dist`
-4. Configure Vercel server-side Environment Variables (`GEMINI_API_KEY`, `GEMINI_MODEL`, `ALLOWED_ORIGINS`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and optional `GOOGLE_SAFE_BROWSING_API_KEY` / `VIRUSTOTAL_API_KEY`).
-5. Deploy and verify:
-   - `GET /api/health` returns `{ "status": "ok", "apiVersion": "1.0" }`
-   - All 4 presets load with zero network requests in DevTools Network tab
-   - Custom SMS analysis succeeds and rate limiting returns `429` with `Retry-After`
-   - Unconfigured URL reputation honestly displays `"URL verification currently unavailable. This link has not been verified."`
-   - Security headers (`X-Content-Type-Options`, `Strict-Transport-Security`, `Referrer-Policy`) are present on live responses
-6. Freeze and share the deployed HTTPS origin and `API_CONTRACT.md` before starting Phase 2 (separate React Native Android repository).
+1. Confirm `.env` is gitignored and no secrets exist in the repository or `dist/`.
+2. Push changes to GitHub and deploy on Vercel (`Framework: Vite`, `Build Command: npm run build`, `Output Directory: dist`).
+3. Configure server-side environment variables in Vercel Project Settings and restrict Google API keys to their respective APIs in Google Cloud Console.
+4. Keep `ENABLE_SAFE_REDIRECT_RESOLUTION` unset or `"false"`.
+5. Verify live endpoints after deployment:
+   - `GET /api/health` returns `200` with `X-Correlation-Id` and expected integration statuses
+   - `POST /api/health` returns `405 METHOD_NOT_ALLOWED` with `X-Correlation-Id`
+   - `POST /api/verify-url` returns `400 INVALID_URL` for malformed URLs and `200` for valid HTTPS URLs
+   - `POST /api/analyze` succeeds on valid messages and rejects empty/oversized inputs cleanly
+   - Security headers (`X-Frame-Options: DENY`, CSP, HSTS, `X-Content-Type-Options: nosniff`) are present on responses

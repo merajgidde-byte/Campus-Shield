@@ -12,7 +12,7 @@ import { HomeView } from './components/HomeView.tsx';
 import { ScanOnPhoneModal } from './components/ScanOnPhoneModal.tsx';
 import { SmsAnalyzerView } from './components/SmsAnalyzerView.tsx';
 import { MyMessagesView, type SessionHistoryEntry } from './components/MyMessagesView.tsx';
-import { GetTheAppView } from './components/GetTheAppView.tsx';
+import { MobileWebView } from './components/MobileWebView.tsx';
 import { SafetyGuideView } from './components/SafetyGuideView.tsx';
 import { ToastContainer, type ToastItem, type ToastTone } from './components/ToastContainer.tsx';
 
@@ -23,7 +23,7 @@ const VIEW_TO_PATH: Record<AppView, string> = {
   analyzer: '/analyzer',
   messages: '/messages',
   'safety-guide': '/safety-guide',
-  'get-app': '/get-app',
+  'mobile-web': '/mobile-web',
 };
 
 const VIEW_TO_TITLE: Record<AppView, string> = {
@@ -31,7 +31,7 @@ const VIEW_TO_TITLE: Record<AppView, string> = {
   analyzer: 'SMS Analyzer — Campus Shield',
   messages: 'My Messages — Campus Shield',
   'safety-guide': 'Safety Guide — Campus Shield',
-  'get-app': 'Get the App — Campus Shield',
+  'mobile-web': 'Mobile Web — Campus Shield',
 };
 
 function resolveViewFromPath(pathname: string): AppView {
@@ -39,7 +39,7 @@ function resolveViewFromPath(pathname: string): AppView {
   if (normalized === '/analyzer') return 'analyzer';
   if (normalized === '/messages') return 'messages';
   if (normalized === '/safety-guide') return 'safety-guide';
-  if (normalized === '/get-app') return 'get-app';
+  if (normalized === '/mobile-web' || normalized === '/get-app') return 'mobile-web';
   return 'home';
 }
 
@@ -247,7 +247,7 @@ export default function App() {
             />
           )}
 
-          {activeView === 'get-app' && <GetTheAppView onNotify={pushToast} />}
+          {activeView === 'mobile-web' && <MobileWebView onNotify={pushToast} />}
 
           {activeView === 'safety-guide' && <SafetyGuideView />}
         </motion.div>

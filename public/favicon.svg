@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="cs-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141136" />
+      <stop offset="55%" stop-color="#1B1344" />
+      <stop offset="100%" stop-color="#28144D" />
+    </linearGradient>
+    <radialGradient id="cs-glow" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#141136" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="cs-border" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B258F" />
+      <stop offset="48%" stop-color="#8B5CF6" />
+      <stop offset="100%" stop-color="#E879F9" />
+    </linearGradient>
+    <linearGradient id="cs-shield-fill" x1="32" y1="13" x2="32" y2="51" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#4C1D95" stop-opacity="0.22" />
+    </linearGradient>
+    <linearGradient id="cs-shield-stroke" x1="18" y1="14" x2="46" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5EEFF" />
+      <stop offset="100%" stop-color="#E9D5FF" />
+    </linearGradient>
+    <linearGradient id="cs-check" x1="25" y1="32" x2="40" y2="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5D0FE" />
+      <stop offset="100%" stop-color="#F0ABFC" />
+    </linearGradient>
+  </defs>
+
+  <!-- Solid midnight-violet rounded tile for crisp legibility on both light and dark browser tabs -->
+  <rect x="2.5" y="2.5" width="59" height="59" rx="16.5" fill="url(#cs-bg)" />
+  <rect x="2.5" y="2.5" width="59" height="59" rx="16.5" fill="url(#cs-glow)" />
+  <rect
+    x="2.5"
+    y="2.5"
+    width="59"
+    height="59"
+    rx="16.5"
+    stroke="url(#cs-border)"
+    stroke-width="3.25"
+  />
+
+  <!-- Campus Shield emblem (same geometry, refined stroke weights for 16px-64px clarity) -->
+  <path
+    d="M32 13.5L46.5 19.7V30.9C46.5 40.1 40.3 47.9 32 50.8C23.7 47.9 17.5 40.1 17.5 30.9V19.7L32 13.5Z"
+    fill="url(#cs-shield-fill)"
+    stroke="url(#cs-shield-stroke)"
+    stroke-width="3.4"
+    stroke-linejoin="round"
+  />
+
+  <!-- Verification checkmark -->
+  <path
+    d="M25.6 32.3L30.1 36.8L38.9 27.6"
+    stroke="url(#cs-check)"
+    stroke-width="4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
